@@ -1,8 +1,10 @@
 <!doctype html>
 <!--
-  Flujo de Caja La Matriarca — versión 10.3
+  Flujo de Caja La Matriarca — versión 10.4
 
   HISTORIAL DE VERSIONES
+  v10.4 (26 nov 2026) — Compatible con el Excel Round 30: nombres de hojas nuevos (Proveedores, Retiro Socios, Oblig. Financieras…), impuestos registrados en Gastos Varios
+    y retiros con las hojas Pago Retiro Socios / Nómina Socios. El Disponible real vuelve a coincidir con el del Excel.
   v10.3 (18 nov 2026) — Se quita la lectura automática de columnas de PROVEEDORES (la tabla del Excel ya fue corregida por contabilidad): Proveedores se lee como siempre.
   v10.2 (18 nov 2026) — Ventas: «Venta con impuestos y propina» y «Venta sin impuestos y propina» por punto y total de ambos negocios. Nuevo informe «Comparar con mes anterior»:
     lo que llevo del mes en curso contra los mismos días del mes anterior, con diferencia y porcentaje, por punto y ambos.
@@ -483,7 +485,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "119376552576",
   appId: "1:119376552576:web:faf4f49428dc3a2b5cfc65"
 };
-window.MX_VERSION = "10.3";
+window.MX_VERSION = "10.4";
 /* v9.9 Autoactualización: al abrir, mira si hay una versión más nueva publicada y, si la hay, recarga sola (útil para el acceso directo del celular) */
 (function () {
   try {
@@ -3482,7 +3484,7 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
   function apHojaPath(zip, nombre) {
     return zip.file('xl/workbook.xml').async('string').then(function (wbx) {
       var re = /\x3csheet\b[^>]*>/g, m, rid = null;
-      while ((m = re.exec(wbx))) { var nm = /\bname="([^"]*)"/.exec(m[0]); if (nm && nm[1].replace(/&amp;/g, '&') === nombre) { var r = /\br:id="([^"]*)"/.exec(m[0]); rid = r && r[1]; } }
+      while ((m = re.exec(wbx))) { var nm = /\bname="([^"]*)"/.exec(m[0]); if (nm && (nm[1].replace(/&amp;/g, '&') === nombre || (window.MX_hojaIgual && window.MX_hojaIgual(nm[1].replace(/&amp;/g, '&'), nombre)))) { var r = /\br:id="([^"]*)"/.exec(m[0]); rid = r && r[1]; } }
       if (!rid) throw new Error('No se encontró la hoja ' + nombre + ' dentro del Excel.');
       return zip.file('xl/_rels/workbook.xml.rels').async('string').then(function (rx) {
         var rr = /\x3cRelationship\b[^>]*>/g, q, tg = null;
@@ -3600,6 +3602,7 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
     fr.onload = function () {
       try {
         var wb = XLSX.read(new Uint8Array(fr.result), { type: 'array' });
+        window.MX_aliasHojas(wb);
         var need = ['BANCOS', 'PROVEEDORES', 'SERVICIOS', 'PERSONAL', 'GASTOS_VARIOS', 'CUENTAS_POR_COBRAR', 'DISPONIBLE REAL'];
         var miss = need.filter(function (n) { return !wb.Sheets[n]; });
         if (!wb.Sheets.INGRESOS && !(wb.Sheets.VENTAS && wb.Sheets.OTROS_INGRESOS)) miss.push(wb.Sheets.VENTAS ? 'OTROS_INGRESOS' : 'INGRESOS (o VENTAS y OTROS_INGRESOS)');
@@ -3679,6 +3682,22 @@ var MX = (function () {
   function eq(a, b) { return str(a).toLowerCase() === str(b).toLowerCase(); }
 
   // get(sheet, "A1") -> valor en caché; maxRow(sheet)
+
+  /* v10.4: los nombres de las hojas pueden cambiar de formato (PROVEEDORES → Proveedores, OBLIGACIONES_FINANCIERAS → Oblig. Financieras, RETIROS_SOCIOS → Retiro Socios…).
+     Se comparan sin mayúsculas, sin tildes ni símbolos, y con algunos nombres abreviados conocidos. */
+  var HOJAS_LEGACY = ['DISPONIBLE REAL', 'RESUMEN', 'RESUMEN_SEMANAL', 'SERVICIOS', 'PROVEEDORES', 'VENTAS', 'CXC_CLIENTES', 'OTROS_INGRESOS', 'GASTOS_VARIOS', 'PERSONAL', 'BANCOS', 'OBLIGACIONES_FINANCIERAS', 'RETIROS_SOCIOS', 'CXC', 'CUENTAS_POR_COBRAR', 'PROGRAMACION_PAGOS', 'PAGOS_REALIZADOS_RESUMEN', 'PAGOS_PENDIENTES', 'PAGOS_PENDIENTES_SEMANA', 'PAGOS SIN PROGRAMAR', 'CONFIG', 'CORREOS', 'FLUJO 14D', 'DISPONIBLE DISTRIBUIR', 'INGRESOS', 'PAGO_RETIRO_SOCIOS', 'NOMINA_SOCIOS'];
+  var HOJAS_ALIAS = { RESUMENSEMANAL: ['RSEMANAL'], OBLIGACIONESFINANCIERAS: ['OBLIGFINANCIERAS'], RETIROSSOCIOS: ['RETIROSOCIOS'], PAGOSPENDIENTESSEMANA: ['PAGOSPENDIENTESEMANA'], CUENTASPORCOBRAR: ['MEGAMAS'] };
+  function hojaNorm(x) { return String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]+/g, ''); }
+  function hojaIgual(real, legacy) { var a = hojaNorm(real), b = hojaNorm(legacy); return a === b || (HOJAS_ALIAS[b] || []).indexOf(a) >= 0; }
+  function aliasHojas(wb) {
+    var nombres = Object.keys(wb.Sheets || {});
+    HOJAS_LEGACY.forEach(function (L) {
+      if (wb.Sheets[L]) return;
+      for (var i = 0; i < nombres.length; i++) if (hojaIgual(nombres[i], L)) { wb.Sheets[L] = wb.Sheets[nombres[i]]; return; }
+    });
+    return wb;
+  }
+  window.MX_hojaIgual = hojaIgual; window.MX_aliasHojas = aliasHojas;
   function parse(get, maxRow) {
     var W = {};
     function rows(sheet, from, to, fn) { var mr = Math.min(to, maxRow(sheet) || to); for (var r = from; r <= mr; r++) fn(function (L) { return get(sheet, L + r); }, r); }
@@ -3710,8 +3729,13 @@ var MX = (function () {
       if (!socio && !val && !pag) return;
       var pc = num(g('D')); if (pc > 1) pc = pc / 100;
       var per = str(g('A')) || 'Retiro';
-      pushPay({ cat: 'ret', row: r, fProg: dte(g('B')), fPago: dte(g('F')), sub: 'Retiro de socios', tercero: socio, concepto: per + (pc ? ' · ' + (pc * 100).toFixed(2).replace('.', ',') + ' %' : ''), factura: '', banco: str(g('G')), valor: val, pagado: pag, obs: str(g('J')), punto: '', saldo: val - pag, pct: pc, periodo: per });
+      var iv = g('I'), saldoR = typeof iv === 'number' ? iv : (maxRow('PAGO_RETIRO_SOCIOS') > 0 ? 0 : val - pag);   /* Round 30: el saldo (I) viene vacío para los retiros que se pagan desde «Pago Retiro Socios» */
+      pushPay({ cat: 'ret', row: r, fProg: dte(g('B')), fPago: dte(g('F')), sub: 'Retiro de socios', tercero: socio, concepto: per + (pc ? ' · ' + (pc * 100).toFixed(2).replace('.', ',') + ' %' : ''), factura: '', banco: str(g('G')), valor: val, pagado: pag, obs: str(g('J')), punto: '', saldo: saldoR, pct: pc, periodo: per });
     });
+    // PAGO RETIRO SOCIOS (Round 30): col. B fecha del retiro, C socio, U = 1 si cuenta, V = pendiente. Solo se usa para el total de «Retiros de socios por pagar».
+    W.retPRS = []; W.hojaRet2 = maxRow('PAGO_RETIRO_SOCIOS') > 0;
+    (function () { var hp = maxRow('PAGO_RETIRO_SOCIOS') > 0 ? 'PAGO_RETIRO_SOCIOS' : null;
+      if (hp) rows(hp, 7, 411, function (g) { var f = dte(g('B')), v = num(g('V')); if (f && v > 0.5) W.retPRS.push({ f: f, socio: str(g('C')), v: v }); }); })();
     // OBLIGACIONES_FINANCIERAS: una fila por cuota; se programa el 1er día hábil del mes (col. Q) y sigue pendiente hasta que tenga fecha de pago (col. J)
     W.hojaObl = maxRow('OBLIGACIONES_FINANCIERAS') > 0 && /obligaciones/i.test(str(get('OBLIGACIONES_FINANCIERAS', 'A1')));
     W.oblResumen = [];
@@ -3827,18 +3851,23 @@ var MX = (function () {
     return { emp: row ? row.emp : 0, soc: row ? row.soc : 0, otr: row ? row.otr : 0, exact: exact, f: row ? row.f : null };
   }
   function megaAt(W, D) {
-    var p = sum(W.mega, function (m) { return m.f <= D && eq(m.tipo, 'Préstamo') ? m.v : 0; });
-    var r = sum(W.mega, function (m) { return m.f <= D && eq(m.tipo, 'Reintegro') ? m.v : 0; });
+    // Round 30: el Excel (Megamas!Q3) suma todas las filas sin filtrar por fecha (incluye movimientos con fecha posterior al informe); solo se replica con el formato Round 30 y desde la fecha del informe en adelante
+    var fi = W.fechaInforme || 0;
+    var todo = D >= fi && fi > 0 && W.hojaRet2;
+    var p = sum(W.mega, function (m) { return eq(m.tipo, 'Préstamo') && (m.f <= D || todo) ? m.v : 0; });
+    var r = sum(W.mega, function (m) { return (m.f <= D || todo) && eq(m.tipo, 'Reintegro') ? m.v : 0; });
     return { ini: W.megaIni, prest: p, reint: r, saldo: W.megaIni + p - r };
   }
   function pendientes(W, D) {
     var o = { prov: 0, serv: 0, pers: 0, gast: 0, obl: 0, ret: 0 }, sin = { prov: 0, serv: 0, pers: 0, gast: 0, obl: 0, ret: 0 }, fut = { prov: 0, serv: 0, pers: 0, gast: 0, obl: 0, ret: 0 }, all = { prov: 0, serv: 0, pers: 0, gast: 0, obl: 0, ret: 0 };
     W.pay.forEach(function (p) {
       if (!p.saldo) return;
+      if (p.cat === 'gast' && p.sub === 'Impuestos / Tasas' && /ICO|IVA|RETENC|ICA/i.test((p.tercero || '') + ' ' + (p.concepto || ''))) return;   // Round 30: igual que el Excel, estos pagos de impuestos se muestran en el bloque «(–) Impuestos»
       if (p.cat === 'obl' && p.fProg && p.fProg > D + (W.oblHorizonte || 30)) return; // cuotas lejanas: aún no son compromiso
       all[p.cat] += p.saldo;
       if (!p.fProg) sin[p.cat] += p.saldo; else if (p.fProg <= D) o[p.cat] += p.saldo; else fut[p.cat] += p.saldo;
     });
+    (W.retPRS || []).forEach(function (x) { all.ret += x.v; if (x.f <= D) o.ret += x.v; else fut.ret += x.v; });
     function t(x) { return x.prov + x.serv + x.pers + x.gast + x.obl + x.ret; }
     return { prog: o, sin: sin, fut: fut, all: all, tProg: t(o), tSin: t(sin), tFut: t(fut), tAll: t(all) };
   }
@@ -4363,6 +4392,7 @@ if (typeof module !== 'undefined') module.exports = MX;
       fr.onload = function () {
         try {
           var wb = XLSX.read(new Uint8Array(fr.result), { type: 'array' });
+          window.MX_aliasHojas(wb);
           if (!wb.Sheets.BANCOS || !wb.Sheets.PROVEEDORES || !(wb.Sheets.INGRESOS || (wb.Sheets.VENTAS && wb.Sheets.OTROS_INGRESOS))) throw new Error('Este archivo no tiene la estructura de Tesorería Integrada (faltan hojas BANCOS, PROVEEDORES o INGRESOS / VENTAS).');
           var get = function (s, a) { var ws = wb.Sheets[s]; if (!ws) return undefined; var c = ws[a]; return c ? c.v : undefined; };
           var maxRow = function (s) { var ws = wb.Sheets[s]; if (!ws || !ws['!ref']) return 0; return XLSX.utils.decode_range(ws['!ref']).e.r + 1; };

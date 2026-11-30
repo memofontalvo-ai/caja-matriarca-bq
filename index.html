@@ -1,8 +1,10 @@
 <!doctype html>
 <!--
-  Flujo de Caja La Matriarca — versión 10.4
+  Flujo de Caja La Matriarca — versión 10.5
 
   HISTORIAL DE VERSIONES
+  v10.5 (30 nov 2026) — Orden alfabético por defecto: en Pagos autorizados (Proveedores, Servicios, Nómina, Honorarios, Gastos varios…) y en Cuentas por pagar
+    los terceros salen de la A a la Z. El orden «Más vencidas» y «Mayor valor» sigue disponible como opción.
   v10.4 (26 nov 2026) — Compatible con el Excel Round 30: nombres de hojas nuevos (Proveedores, Retiro Socios, Oblig. Financieras…), impuestos registrados en Gastos Varios
     y retiros con las hojas Pago Retiro Socios / Nómina Socios. El Disponible real vuelve a coincidir con el del Excel.
   v10.3 (18 nov 2026) — Se quita la lectura automática de columnas de PROVEEDORES (la tabla del Excel ya fue corregida por contabilidad): Proveedores se lee como siempre.
@@ -485,7 +487,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "119376552576",
   appId: "1:119376552576:web:faf4f49428dc3a2b5cfc65"
 };
-window.MX_VERSION = "10.4";
+window.MX_VERSION = "10.5";
 /* v9.9 Autoactualización: al abrir, mira si hay una versión más nueva publicada y, si la hay, recarga sola (útil para el acceso directo del celular) */
 (function () {
   try {
@@ -1230,7 +1232,7 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
   var pending = null; // {name} cuando se ve un Excel cargado sin guardar
   var M = MX.money, F = MX.fecha;
   var TABS = [['resumen', 'Resumen'], ['ventas', 'Ventas'], ['pagar', 'Por pagar'], ['cobrar', 'Por cobrar'], ['bancos', 'Bancos y cajas'], ['dia', 'Movimiento del día'], ['semanas', 'Semanas'], ['flujo', 'Próximos 14 días']];
-  var S = { tab: 'resumen', D: null, cat: 'all', est: 'pend', q: '', mCat: 'all', eMes: null, ePer: 'all', eDesde: null, eHasta: null, eCat: 'all', eEst: 'all', eVerTodo: false, pVista: 'pend', pCat: 'prov', pEst: 'all', pSem: null, gF: 'all', gOrd: 'venc', gPlazo: lsGet('mx-plazo') || '30', aWeek: null, aDocs: {}, aAll: {}, aN: {}, cProg: 0, aLoad: {}, aSel: {}, aInit: null, aFecha: null, aView: 'sel', gSem: null, gDia: null, gVer: 'sem', gCat: 'all', gEst: 'all', vPunto: 'all', vVista: 'dia', vRango: 'sem', vIco: 'reg', recaudo: null, reserva: null, open: {} };
+  var S = { tab: 'resumen', D: null, cat: 'all', est: 'pend', q: '', mCat: 'all', eMes: null, ePer: 'all', eDesde: null, eHasta: null, eCat: 'all', eEst: 'all', eVerTodo: false, pVista: 'pend', pCat: 'prov', pEst: 'all', pSem: null, gF: 'all', gOrd: 'nom', gPlazo: lsGet('mx-plazo') || '30', aWeek: null, aDocs: {}, aAll: {}, aN: {}, cProg: 0, aLoad: {}, aSel: {}, aInit: null, aFecha: null, aView: 'sel', gSem: null, gDia: null, gVer: 'sem', gCat: 'all', gEst: 'all', vPunto: 'all', vVista: 'dia', vRango: 'sem', vIco: 'reg', recaudo: null, reserva: null, open: {} };
   try { var t = localStorage.getItem('mx-tab'); if (t && TABS.some(function (x) { return x[0] === t; })) S.tab = t; } catch (e) {}
   try { var h = location.hash.replace('#', ''); if (h && TABS.some(function (x) { return x[0] === h; })) S.tab = h; } catch (e) {}
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -1770,7 +1772,7 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
       return true;
     });
     var g = {}; ff.forEach(function (x) { var k = x.cat + '|' + x.tercero.toLowerCase(); var t = g[k] || (g[k] = { cat: x.cat, name: x.tercero || '(sin nombre)', items: [], valor: 0, saldo: 0, nPend: 0 }); t.items.push(x); t.valor += x.valor; t.saldo += x.saldo; if (x.estado === 'pend' || x.estado === 'abono') t.nPend++; });
-    var gls = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return (b.saldo - a.saldo) || (b.valor - a.valor); });
+    var gls = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return azN(a.name, b.name); });
     h += '\x3cdiv class="meta">' + gls.length + ' terceros · ' + ff.length + ' documentos · compras ' + M(ff.reduce(function (s, x) { return s + x.valor; }, 0)) + ' · pendiente ' + M(ff.reduce(function (s, x) { return s + x.saldo; }, 0)) + '\x3c/div>';
     h += '\x3cdiv class="parties">' + (gls.length ? gls.map(function (t) {
       var key = 'w' + S.pSem + '|' + t.cat + '|' + t.name;
@@ -1986,7 +1988,7 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
     h += '\x3csection class="sec" id="detalle">\x3cdiv class="sec-head">\x3ch2>Facturas pendientes\x3c/h2>\x3cspan class="meta">' + (W.vencProv ? 'Proveedores: vencimiento según el Excel (fecha de compra + días de plazo)' : plazo ? 'Proveedores vencen a ' + plazo + ' días de la factura (estimado)' : 'Proveedores: vencen el día de la factura') + '\x3c/span>\x3c/div>\x3cdiv class="filters">' +
       seg('gF', [['all', 'Todas'], ['marc', 'Solo marcadas'], ['venc', 'Vencidas'], ['prox', 'Por vencer'], ['sinp', 'Sin programar']]) +
       seg('gCat', [['all', 'Todo'], ['prov', 'Proveedores'], ['serv', 'Servicios'], ['pers', 'Personal'], ['gast', 'Gastos'], ['obl', 'Obligaciones'], ['ret', 'Retiros']]) +
-      seg('gOrd', [['venc', 'Más vencidas'], ['valor', 'Mayor valor'], ['nom', 'A–Z']]) +
+      seg('gOrd', [['nom', 'A–Z'], ['venc', 'Más vencidas'], ['valor', 'Mayor valor']]) +
       (W.vencProv ? '' : '\x3cdiv class="pick">\x3clabel>Plazo\x3c/label>' + seg('gPlazo', [['0', 'Contado'], ['15', '15 d'], ['30', '30 d'], ['45', '45 d'], ['60', '60 d']]) + '\x3c/div>') +
       '\x3cinput class="search" id="q" type="search" placeholder="Buscar proveedor o factura…" value="' + esc(S.q) + '">\x3c/div>';
     var q = S.q.toLowerCase();
@@ -2003,7 +2005,7 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
       if (q && (x.tercero + ' ' + x.factura + ' ' + x.concepto + ' ' + x.sub).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
-    ff.sort(function (a, b) { return S.gOrd === 'valor' ? b.x.saldo - a.x.saldo : S.gOrd === 'nom' ? a.x.tercero.localeCompare(b.x.tercero, 'es') : ((b.d == null ? -9999 : b.d) - (a.d == null ? -9999 : a.d)) || b.x.saldo - a.x.saldo; });
+    ff.sort(function (a, b) { return S.gOrd === 'valor' ? b.x.saldo - a.x.saldo : S.gOrd === 'nom' ? azN(a.x.tercero, b.x.tercero) : ((b.d == null ? -9999 : b.d) - (a.d == null ? -9999 : a.d)) || b.x.saldo - a.x.saldo; });
     var ffR = items.filter(function (i) { var x = i.x; if (S.gCat !== 'all' && x.cat !== S.gCat) return false; if (q && (x.tercero + ' ' + x.factura + ' ' + x.concepto + ' ' + x.sub).toLowerCase().indexOf(q) < 0) return false; return true; });
     function enRango(i, r) { if (i.d == null) return false; if (r === 'venc') return i.d > 0; if (r === 'hasta') return S.aHasta != null && i.d >= -(S.aHasta - D); return i.d >= -(+r); }
     var RNG = [['venc', 'Solo vencidas'], ['0', 'Vencidas + hoy'], ['3', 'Hasta 3 días'], ['5', 'Hasta 5 días'], ['7', 'Hasta 7 días'], ['15', 'Hasta 15 días']];
@@ -2022,11 +2024,11 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
     var PG = [], PK = [], BK = [];
     function chipVi(i) { return i.d == null ? chip('neutro', 'Sin vencimiento') : i.d > 0 ? chip('rojo', 'VENCIDA ' + i.d + (i.d === 1 ? ' día' : ' días')) : i.d === 0 ? chip('amarillo', 'Vence hoy') : chip(i.d >= -7 ? 'amarillo' : 'neutro', 'Vence en ' + (-i.d) + (i.d === -1 ? ' día' : ' días')); }
     function maxD(a) { return a.reduce(function (m, i) { return Math.max(m, i.d == null ? -9999 : i.d); }, -9999); }
-    function ordItems(a) { return a.slice().sort(function (p, q2) { return S.gOrd === 'valor' ? q2.x.saldo - p.x.saldo : S.gOrd === 'nom' ? refDe(p.x).localeCompare(refDe(q2.x), 'es') : ((q2.d == null ? -9999 : q2.d) - (p.d == null ? -9999 : p.d)) || q2.x.saldo - p.x.saldo; }); }
+    function ordItems(a) { return a.slice().sort(function (p, q2) { return S.gOrd === 'valor' ? q2.x.saldo - p.x.saldo : S.gOrd === 'nom' ? azN(refDe(p.x), refDe(q2.x)) : ((q2.d == null ? -9999 : q2.d) - (p.d == null ? -9999 : p.d)) || q2.x.saldo - p.x.saldo; }); }
     var bq = BLQ().map(function (B) {
       var k = B.k, its = ff.filter(function (i) { return okK(k, i.x); }); if (!its.length) return '';
       var g = {}; its.forEach(function (i) { var kk = (i.x.tercero || '').toLowerCase(); var t = g[kk] || (g[kk] = { name: i.x.tercero || '(sin nombre)', items: [] }); t.items.push(i); });
-      var gl = Object.keys(g).map(function (kk) { var t = g[kk]; t.saldo = suma(t.items); t.max = maxD(t.items); return t; }).sort(function (p, q2) { return S.gOrd === 'valor' ? q2.saldo - p.saldo : S.gOrd === 'nom' ? p.name.localeCompare(q2.name, 'es') : (q2.max - p.max) || (q2.saldo - p.saldo); });
+      var gl = Object.keys(g).map(function (kk) { var t = g[kk]; t.saldo = suma(t.items); t.max = maxD(t.items); return t; }).sort(function (p, q2) { return S.gOrd === 'valor' ? q2.saldo - p.saldo : S.gOrd === 'nom' ? azN(p.name, q2.name) : (q2.max - p.max) || (q2.saldo - p.saldo); });
       var bkey = 'ba|' + k, nV = its.filter(function (i) { return i.d != null && i.d > 0; }), sB = its.filter(function (i) { return S.aSel[i.k]; });
       PG.push(its.map(function (i) { return i.k; })); var bi = PG.length - 1;
       BK.push(bkey);

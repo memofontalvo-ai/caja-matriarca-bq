@@ -1,8 +1,11 @@
 <!doctype html>
 <!--
-  Flujo de Caja La Matriarca — versión 10.5
+  Flujo de Caja La Matriarca — versión 10.6
 
   HISTORIAL DE VERSIONES
+  v10.6 (1 dic 2026) — Ventas e ingresos: nuevo botón «Generar informe financiero». Crea un informe completo del período que se está viendo
+    (venta con y sin impuestos y propina, por sede y total, gráfica por día, medios de pago, resumen por semana, comparativo con el período anterior y total de ingresos)
+    que se puede ver, descargar como imagen (JPG), como PDF o compartir.
   v10.5 (30 nov 2026) — Orden alfabético por defecto: en Pagos autorizados (Proveedores, Servicios, Nómina, Honorarios, Gastos varios…) y en Cuentas por pagar
     los terceros salen de la A a la Z. El orden «Más vencidas» y «Mayor valor» sigue disponible como opción.
   v10.4 (26 nov 2026) — Compatible con el Excel Round 30: nombres de hojas nuevos (Proveedores, Retiro Socios, Oblig. Financieras…), impuestos registrados en Gastos Varios
@@ -487,7 +490,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "119376552576",
   appId: "1:119376552576:web:faf4f49428dc3a2b5cfc65"
 };
-window.MX_VERSION = "10.5";
+window.MX_VERSION = "10.6";
 /* v9.9 Autoactualización: al abrir, mira si hay una versión más nueva publicada y, si la hay, recarga sola (útil para el acceso directo del celular) */
 (function () {
   try {
@@ -1507,11 +1510,13 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
       x.d.cierres.forEach(function (c) { if (pt === 'all' || (pt === 'c80') === (c.pt !== 'MALL PLAZA')) med[c.medio || 'Otro'] = (med[c.medio || 'Otro'] || 0) + c.v; }); });
     var diasIco = V.dias.filter(function (d) { return d.icoReg; });
     var primerIco = diasIco.length ? diasIco[0].f : null;
+    S._vRep = { desde: desde, D: D };
     var ptNom = { all: 'Calle 80 y Mall Plaza', c80: 'Calle 80', mp: 'Mall Plaza' }[pt];
     var h = (esRng ? '\x3cdiv class="rngbox">\x3cb class="rngbox-t">Mi rango de fechas\x3c/b>\x3cdiv class="rngbox-d">\x3clabel for="v-desde">Desde\x3cinput type="date" class="dt" id="v-desde" value="' + iso(desde) + '">\x3c/label>\x3clabel for="v-hasta">Hasta\x3cinput type="date" class="dt" id="v-hasta" value="' + iso(D) + '">\x3c/label>\x3c/div>' +
       '\x3cdiv class="rngbox-q">\x3cbutton class="btn" data-vq="sem">Esta semana\x3c/button>\x3cbutton class="btn" data-vq="spas">Semana pasada\x3c/button>\x3cbutton class="btn" data-vq="mes">Este mes\x3c/button>\x3cbutton class="btn" data-vq="mant">Mes anterior\x3c/button>\x3c/div>\x3c/div>' : '\x3cdiv class="weeknav">\x3cbutton class="btn" id="v-prev" aria-label="Semana anterior">‹ Anterior\x3c/button>\x3cdiv class="weeknav-t">\x3csmall>' + (vL === MX.lunesDe(D0) ? 'Semana de la fecha elegida' : 'Semana') + '\x3c/small>\x3cb>Lun ' + F(vL) + ' – dom ' + F(vL + 6) + '\x3c/b>\x3c/div>\x3cbutton class="btn" id="v-next" aria-label="Semana siguiente">Siguiente ›\x3c/button>\x3c/div>') + '\x3cdiv class="page-h">\x3cdiv>\x3ch2>Ventas e ingresos\x3c/h2>\x3cspan class="meta">' + ptNom + ' · ' + (dias.length ? 'del ' + F(dias[0].d.f) + ' al ' + F(dias[dias.length - 1].d.f) + ' · ' + dias.length + ' días con venta' : 'sin ventas en el período') + '\x3c/span>\x3c/div>\x3c/div>';
     h += '\x3cdiv class="filters">' + seg('vPunto', [['all', 'Ambos puntos'], ['c80', 'Calle 80'], ['mp', 'Mall Plaza']]) + seg('vVista', [['dia', 'Por día'], ['semana', 'Por semana']]) +
-      seg('vRango', [['sem', 'Semana (lun–dom)'], ['4s', '4 semanas'], ['todo', 'Desde el inicio'], ['rng', 'Mi rango'], ['cmp', 'Comparar con mes anterior']]) + seg('vIco', [['reg', 'ICO registrado'], ['est', 'Estimar ICO faltante']]) + '\x3c/div>';
+      seg('vRango', [['sem', 'Semana (lun–dom)'], ['4s', '4 semanas'], ['todo', 'Desde el inicio'], ['rng', 'Mi rango'], ['cmp', 'Comparar con mes anterior']]) + seg('vIco', [['reg', 'ICO registrado'], ['est', 'Estimar ICO faltante']]) + '\x3c/div>' +
+      '\x3cdiv class="vinf-bt" style="margin:10px 0">\x3cbutton type="button" class="btn pri" data-vinf="1">Generar informe financiero (imagen / PDF)\x3c/button>\x3cdiv class="meta" style="margin-top:4px">Con el período que está viendo: ventas con y sin impuestos y propina, por sede, gráficas y comparativo\x3c/div>\x3c/div>';
     // Tarjetas
     var icoT = T.ico + T.icoEst;
     // v10.2: venta con impuestos y propina / sin impuestos y propina, por punto y total
@@ -1595,6 +1600,244 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
     return h + '\x3c/section>';
     function icoTxt(x) { return x.d.icoReg ? M(x.ico) : x.icoEst ? M(x.icoEst) + ' \x3cspan class="meta">est.\x3c/span>' : '\x3cspan class="meta">sin registro\x3c/span>'; }
     function propTxt(v) { return hayProp ? M(v) : '\x3cspan class="meta">—\x3c/span>'; }
+  }
+  /* ---------- v10.6 · INFORME FINANCIERO DE VENTAS (imagen JPG y PDF) ---------- */
+  function vInfData(desde, D) {
+    var est = S.vIco === 'est', V = MX.ventas(W, desde, D);
+    var r = { desde: desde, D: D, est: est, dias: [], sede: { c80: { con: 0, ico: 0, prop: 0, sin: 0 }, mp: { con: 0, ico: 0, prop: 0, sin: 0 } }, med: {}, sinIco: 0, hayProp: !!(W.ingCols && W.ingCols.prop) };
+    V.dias.forEach(function (d) {
+      if (!(d.total || d.ico)) return;
+      var ieC = (!d.icoReg && est) ? d.c80 * 0.08 / 1.08 : 0, ieM = (!d.icoReg && est) ? d.mp * 0.08 / 1.08 : 0;
+      if (!d.icoReg) r.sinIco++;
+      var sc = r.sede.c80, sm = r.sede.mp;
+      sc.con += d.c80; sc.ico += d.icoC80 + ieC; sc.prop += d.propC80; sc.sin += d.c80 - d.icoC80 - ieC - d.propC80;
+      sm.con += d.mp; sm.ico += d.icoMP + ieM; sm.prop += d.propMP; sm.sin += d.mp - d.icoMP - ieM - d.propMP;
+      r.dias.push({ f: d.f, c80: d.c80, mp: d.mp, con: d.total, ico: d.icoC80 + d.icoMP + ieC + ieM, prop: d.propC80 + d.propMP, sin: d.total - (d.icoC80 + d.icoMP + ieC + ieM) - (d.propC80 + d.propMP) });
+      d.cierres.forEach(function (c) { var k = c.medio || 'Otro'; r.med[k] = (r.med[k] || 0) + c.v; });
+    });
+    var t = { con: 0, ico: 0, prop: 0, sin: 0 }; ['c80', 'mp'].forEach(function (k) { ['con', 'ico', 'prop', 'sin'].forEach(function (q) { t[q] += r.sede[k][q]; }); }); r.tot = t;
+    // semanas
+    var sw = {}; r.dias.forEach(function (x) { var dow = (MX.toJS(x.f).getUTCDay() + 6) % 7, lun = x.f - dow; var w = sw[lun] || (sw[lun] = { lun: lun, c80: 0, mp: 0, con: 0, sin: 0, n: 0 }); w.c80 += x.c80; w.mp += x.mp; w.con += x.con; w.sin += x.sin; w.n++; });
+    r.sem = Object.keys(sw).sort(function (a, b) { return a - b; }).map(function (k) { return sw[k]; });
+    // período anterior de igual duración
+    var len = D - desde + 1, pD = desde - 1, pd = desde - len, P = MX.ventas(W, pd, pD), pc = 0, ps = 0, pn = 0;
+    P.dias.forEach(function (d) { if (!(d.total || d.ico)) return; var ie = (!d.icoReg && est) ? d.total * 0.08 / 1.08 : 0; pc += d.total; ps += d.total - d.ico - ie - d.prop; pn++; });
+    r.prev = pn ? { desde: pd, D: pD, con: pc, sin: ps, n: pn } : null;
+    // otros ingresos
+    var oi = { 'Recaudo de cartera': 0, 'Abonos de clientes': 0, 'Otros ingresos': 0 };
+    W.ing.forEach(function (i) { if (i.f < desde || i.f > D || /^venta/i.test(i.tipo) || MX.isICO(i.tipo)) return; oi[/recaudo/i.test(i.tipo) ? 'Recaudo de cartera' : /abono/i.test(i.tipo) ? 'Abonos de clientes' : 'Otros ingresos'] += i.v; });
+    var rv = W.mega.reduce(function (s, m) { return s + (m.f >= desde && m.f <= D && /reintegro/i.test(m.tipo) && m.banco && !/pago de proveedor|compra insumos/i.test(m.banco) ? m.v : 0); }, 0);
+    r.oi = oi; r.reint = rv; r.oiT = oi['Recaudo de cartera'] + oi['Abonos de clientes'] + oi['Otros ingresos'] + rv;
+    r.ventaAmbos = V.dias.reduce(function (s, d) { return s + d.total; }, 0);
+    return r;
+  }
+  function vInfCanvas(r, SC) {
+    var W0 = 800, P = 28, IW = W0 - 2 * P, FF = '-apple-system, "Segoe UI", Helvetica, Arial, sans-serif', C1 = '#2A8F68', C2 = '#C26F1E', INK = '#14231B', GR = '#6b756e', LN = '#dfe3dc', RED = '#9c2027', DK = '#0f3a2b', GOLD = '#C9A35B';
+    function pc(a, b) { return b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : '—'; }
+    function draw(c, H, brk) {
+      c.fillStyle = '#F2F3EF'; c.fillRect(0, 0, W0, H);
+      var y = 0;
+      function T(t, x, yy, size, wt, col, al) { c.font = wt + ' ' + size + 'px ' + FF; c.fillStyle = col; c.textAlign = al || 'left'; c.textBaseline = 'middle'; c.fillText(t, x, yy); return c.measureText(t).width; }
+      function TW(t, size, wt) { c.font = wt + ' ' + size + 'px ' + FF; return c.measureText(t).width; }
+      function TF(t, x, yy, size, wt, col, al, maxW, minS) { var sz = size; t = String(t); while (sz > (minS || 9) && TW(t, sz, wt) > maxW) sz -= .5; if (TW(t, sz, wt) > maxW) { while (t.length > 1 && TW(t + '…', sz, wt) > maxW) t = t.slice(0, -1); t += '…'; } return T(t, x, yy, sz, wt, col, al); }
+      function rr(x, yy, w, h, rad) { c.beginPath(); c.moveTo(x + rad, yy); c.arcTo(x + w, yy, x + w, yy + h, rad); c.arcTo(x + w, yy + h, x, yy + h, rad); c.arcTo(x, yy + h, x, yy, rad); c.arcTo(x, yy, x + w, yy, rad); c.closePath(); }
+      function box(x, yy, w, h, fill, stroke) { rr(x, yy, w, h, 12); c.fillStyle = fill || '#fff'; c.fill(); rr(x + .5, yy + .5, w - 1, h - 1, 12); c.strokeStyle = stroke || LN; c.lineWidth = 1; c.stroke(); }
+      function sec(titulo, sub) { T(titulo, P, y + 12, 19, 800, INK); if (sub) T(sub, W0 - P, y + 12, 12, 400, GR, 'right'); y += 30; }
+      function cut() { brk.push(y); }
+      // ---- Encabezado
+      var g = c.createLinearGradient(0, 0, W0, 150); g.addColorStop(0, '#0f3a2b'); g.addColorStop(1, '#082A20'); c.fillStyle = g; c.fillRect(0, 0, W0, 150);
+      c.fillStyle = GOLD; c.fillRect(0, 150, W0, 4);
+      T('LA MATRIARCA · TESORERÍA', P, 30, 13, 700, GOLD);
+      T('Informe financiero de ventas', P, 68, 32, 800, '#FFF8E7');
+      var per = r.desde === r.D ? F(r.desde, true) : 'Del ' + F(r.desde) + ' al ' + F(r.D);
+      T(per + ' · ' + r.dias.length + (r.dias.length === 1 ? ' día con venta' : ' días con venta') + ' · Calle 80 y Mall Plaza', P, 104, 15, 400, '#cfe0d6');
+      T('Generado el ' + F(S.D, true) + ' · versión ' + (window.MX_VERSION || ''), P, 130, 12, 400, '#9fb8a9');
+      y = 172;
+      var t = r.tot;
+      // ---- 3 tarjetas principales
+      var cw = (IW - 24) / 3, cx = P, hh = 112;
+      [['Venta con impuestos\ny propina', t.con, '#fff', INK, 'Lo que se facturó en los cierres', LN],
+       ['Impoconsumo\ny propina', t.ico + t.prop, '#FCEAE8', RED, pc(t.ico + t.prop, t.con) + ' de la venta', '#f1c9c5'],
+       ['Venta sin impuestos\ny propina', t.sin, DK, '#fff', pc(t.sin, t.con) + ' de la venta', DK]].forEach(function (k, i) {
+        var x = cx + i * (cw + 12), dark = i === 2;
+        box(x, y, cw, hh, k[2], k[5]);
+        k[0].split('\n').forEach(function (l, j) { T(l, x + 14, y + 22 + j * 17, 13.5, 700, dark ? '#cfe0d6' : GR); });
+        TF(M(k[1]), x + 14, y + 68, 25, 800, dark ? '#F3D98B' : k[3], 'left', cw - 24, 13);
+        TF(k[4], x + 14, y + 96, 11.5, 400, dark ? '#9fb8a9' : GR, 'left', cw - 24, 9);
+      });
+      y += hh + 18;
+      // ---- Indicadores
+      var best = null, low = null; r.dias.forEach(function (x) { if (!best || x.con > best.con) best = x; if (!low || x.con < low.con) low = x; });
+      var kp = [['Promedio por día', r.dias.length ? t.con / r.dias.length : 0, 'venta con impuestos'], ['Mejor día', best ? best.con : 0, best ? F(best.f, true) : ''], ['Día más bajo', low ? low.con : 0, low ? F(low.f, true) : ''], ['Neta por día', r.dias.length ? t.sin / r.dias.length : 0, 'venta sin impuestos']];
+      var kw = (IW - 36) / 4; kp.forEach(function (k, i) { var x = P + i * (kw + 12); box(x, y, kw, 74, '#fff'); T(k[0], x + 12, y + 18, 12, 600, GR); TF(M(k[1]), x + 12, y + 42, 18, 800, INK, 'left', kw - 20, 11); TF(k[2], x + 12, y + 62, 10.5, 400, GR, 'left', kw - 20, 9); });
+      y += 74 + 22; cut();
+      // ---- Por sede
+      sec('Resultado por sede', 'Venta, impuestos, propina y neta');
+      var cols = [P + 14, P + 232, P + 360, P + 478, P + 606, P + IW - 14], rh = 40;
+      box(P, y, IW, 36 + 2 * rh + 44, '#fff');
+      var xr = [P + 258, P + 372, P + 492, P + 626];
+      T('Sede', cols[0], y + 20, 11.5, 700, GR); ['Venta con imp.', '(–) ICO', '(–) Propina', 'Neta'].forEach(function (h, i) { T(h, xr[i], y + 20, 11.5, 700, GR, 'right'); });
+      T('% neta', cols[5], y + 20, 11.5, 700, GR, 'right');
+      // reajusta: columnas numéricas alineadas a la derecha
+      c.fillStyle = LN; c.fillRect(P, y + 36, IW, 1);
+      var rows = [['Calle 80', r.sede.c80, C1], ['Mall Plaza', r.sede.mp, C2]];
+      rows.forEach(function (q, i) {
+        var yy = y + 36 + i * rh + rh / 2 + 3; c.fillStyle = q[2]; rr(P + 14, yy - 7, 14, 14, 4); c.fill();
+        T(q[0], P + 36, yy, 15, 700, INK);
+        TF(M(q[1].con), xr[0], yy, 14, 600, INK, 'right', 110, 10); TF('−' + M(q[1].ico), xr[1], yy, 14, 400, RED, 'right', 100, 10); TF('−' + M(q[1].prop), xr[2], yy, 14, 400, RED, 'right', 100, 10); TF(M(q[1].sin), xr[3], yy, 14, 800, INK, 'right', 120, 10);
+        T(pc(q[1].sin, q[1].con), cols[5], yy, 13, 600, GR, 'right');
+        if (i === 0) { c.fillStyle = '#edf0ea'; c.fillRect(P + 12, yy + rh / 2 - 3, IW - 24, 1); }
+      });
+      var by = y + 36 + 2 * rh + 2; c.fillStyle = DK; c.save(); rr(P, by - 4, IW, 40, 10); c.clip(); c.fillRect(P, by - 4, IW, 44); c.restore();
+      T('TOTAL', P + 14, by + 16, 13, 800, '#FFF8E7'); TF(M(t.con), xr[0], by + 16, 14, 700, '#fff', 'right', 110, 10); TF('−' + M(t.ico), xr[1], by + 16, 14, 600, '#f7b9b4', 'right', 100, 10); TF('−' + M(t.prop), xr[2], by + 16, 14, 600, '#f7b9b4', 'right', 100, 10); TF(M(t.sin), xr[3], by + 16, 15, 800, '#F3D98B', 'right', 120, 10); T(pc(t.sin, t.con), cols[5], by + 16, 13, 700, '#cfe0d6', 'right');
+      y += 36 + 2 * rh + 44 + 22; cut();
+      // ---- Gráfica diaria
+      sec('Ventas por día', 'Calle 80 y Mall Plaza (venta con impuestos y propina)');
+      var chH = 240, plx = 66, pr = 16, pt0 = 18, pb = 34, cH = chH - pt0 - pb;
+      box(P, y, IW, chH + 30, '#fff');
+      var n = r.dias.length, mx = 1; r.dias.forEach(function (x) { mx = Math.max(mx, x.con); }); mx = nice(mx);
+      var gx0 = P + plx, gw = IW - plx - pr;
+      for (var i = 0; i <= 4; i++) { var gy = y + 10 + pt0 + cH * (1 - i / 4); c.fillStyle = '#e6e9e3'; c.fillRect(gx0, gy, gw, 1); T(mm(mx * i / 4), gx0 - 8, gy, 11, 400, GR, 'right'); }
+      var bw = n ? gw / n : 1, bi = Math.max(2, bw * .68), base = y + 10 + pt0 + cH;
+      var avg = n ? t.con / n : 0, ya = base - cH * avg / mx;
+      r.dias.forEach(function (x, i) {
+        var xx = gx0 + i * bw + (bw - bi) / 2, hc = cH * x.c80 / mx, hm = cH * x.mp / mx;
+        c.fillStyle = C1; if (hc > 0) c.fillRect(xx, base - hc, bi, hc); c.fillStyle = C2; if (hm > 0) c.fillRect(xx, base - hc - hm, bi, hm);
+        var step = Math.max(1, Math.ceil(n / 15)); if (i % step === 0) T(String(MX.toJS(x.f).getUTCDate()), xx + bi / 2, base + 14, 11, 400, GR, 'center');
+      });
+      if (n) { c.setLineDash([5, 4]); c.strokeStyle = RED; c.lineWidth = 1.2; c.beginPath(); c.moveTo(gx0, ya); c.lineTo(gx0 + gw, ya); c.stroke(); c.setLineDash([]); var pt1 = 'Promedio ' + mm(avg), pw1 = TW(pt1, 11, 700) + 10; c.fillStyle = '#fff'; c.fillRect(gx0 + 2, ya - 19, pw1, 15); T(pt1, gx0 + 7, ya - 11, 11, 700, RED); }
+      // leyenda
+      var lx = gx0; [['Calle 80', C1], ['Mall Plaza', C2]].forEach(function (l) { c.fillStyle = l[1]; c.fillRect(lx, y + chH + 6, 12, 12); lx += 18 + T(l[0], lx + 18, y + chH + 12, 12, 600, INK) + 18; });
+      T('Día del mes', W0 - P - 12, y + chH + 12, 11, 400, GR, 'right');
+      y += chH + 30 + 22; cut();
+      // ---- Participación por sede (dona) + composición
+      sec('¿De dónde viene y a dónde va la venta?', null);
+      var dh = 210; box(P, y, IW, dh, '#fff');
+      var cxd = P + 105, cyd = y + dh / 2, R = 78, a0 = -Math.PI / 2, totS = r.sede.c80.con + r.sede.mp.con || 1;
+      [[r.sede.c80.con, C1], [r.sede.mp.con, C2]].forEach(function (s) { var a1 = a0 + Math.PI * 2 * s[0] / totS; c.beginPath(); c.arc(cxd, cyd, R, a0, a1); c.arc(cxd, cyd, R - 34, a1, a0, true); c.closePath(); c.fillStyle = s[1]; c.fill(); a0 = a1; });
+      T(pc(r.sede.c80.con, totS), cxd, cyd - 6, 20, 800, INK, 'center'); T('Calle 80', cxd, cyd + 14, 11.5, 400, GR, 'center');
+      T('Mall Plaza ' + pc(r.sede.mp.con, totS), cxd, y + dh - 14, 12, 700, C2, 'center');
+      var bx = P + 230, bwid = IW - 250;
+      T('De cada $100 vendidos (con impuestos y propina):', bx, y + 24, 13, 700, INK);
+      var comp = [['Venta neta', t.sin, DK], ['Impoconsumo (ICO)', t.ico, '#d07a2e'], ['Propina', t.prop, '#b8434b']];
+      var by2 = y + 46; var accx = bx;
+      comp.forEach(function (q) { var w = bwid * (t.con ? Math.max(0, q[1]) / t.con : 0); c.fillStyle = q[2]; c.fillRect(accx, by2, w, 26); accx += w; });
+      comp.forEach(function (q, i) { var yy = y + 102 + i * 32; c.fillStyle = q[2]; rr(bx, yy - 8, 16, 16, 4); c.fill(); T(q[0], bx + 26, yy, 14, 600, INK); TF(M(q[1]), bx + bwid - 70, yy, 14, 700, INK, 'right', 140, 10); T(pc(q[1], t.con), bx + bwid, yy, 14, 800, q[2], 'right'); });
+      y += dh + 22; cut();
+      // ---- Medios de pago
+      var mk = Object.keys(r.med).sort(function (a, b) { return r.med[b] - r.med[a]; }), mt = mk.reduce(function (s, k) { return s + r.med[k]; }, 0);
+      if (mk.length) {
+        sec('Por medio de pago', 'Cierres de caja de ambas sedes');
+        var mh = 14 + mk.length * 30 + 12; box(P, y, IW, mh, '#fff');
+        var mxm = Math.max.apply(null, mk.map(function (k) { return r.med[k]; })) || 1;
+        mk.forEach(function (k, i) { var yy = y + 26 + i * 30; TF(k, P + 14, yy, 13, 600, INK, 'left', 190, 9); var bl = IW - 14 - 200 - 190; c.fillStyle = '#e6efe9'; c.fillRect(P + 210, yy - 7, bl, 14); c.fillStyle = C1; c.fillRect(P + 210, yy - 7, bl * r.med[k] / mxm, 14); TF(M(r.med[k]), P + IW - 76, yy, 13, 700, INK, 'right', 130, 9); T(pc(r.med[k], mt), P + IW - 14, yy, 12, 600, GR, 'right'); });
+        y += mh + 22; cut();
+      }
+      // ---- Por semana
+      if (r.sem.length > 1) {
+        sec('Resumen por semana', 'Lunes a domingo');
+        var wh = 40 + r.sem.length * 32 + 8; box(P, y, IW, wh, '#fff');
+        T('Semana', P + 14, y + 20, 11.5, 700, GR); [['Calle 80', 330], ['Mall Plaza', 450], ['Venta', 590], ['Neta', IW - 14]].forEach(function (h) { T(h[0], P + h[1], y + 20, 11.5, 700, GR, 'right'); });
+        c.fillStyle = LN; c.fillRect(P, y + 34, IW, 1);
+        r.sem.forEach(function (w, i) { var yy = y + 54 + i * 32; T(F(w.lun) + ' – ' + F(w.lun + 6), P + 14, yy, 13, 600, INK); TF(mm(w.c80), P + 330, yy, 13, 400, INK, 'right', 90, 9); TF(mm(w.mp), P + 450, yy, 13, 400, INK, 'right', 90, 9); TF(M(w.con), P + 590, yy, 13, 700, INK, 'right', 120, 9); TF(M(w.sin), P + IW - 14, yy, 13, 800, DK, 'right', 130, 9); });
+        y += wh + 22; cut();
+      }
+      // ---- Comparativo
+      if (r.prev) {
+        sec('Comparado con el período anterior', 'Del ' + F(r.prev.desde) + ' al ' + F(r.prev.D) + ' · ' + r.prev.n + ' días');
+        box(P, y, IW, 118, '#fff');
+        T('', 0, 0, 1, 400, INK);
+        [['Venta con impuestos y propina', r.prev.con, t.con], ['Venta sin impuestos y propina', r.prev.sin, t.sin]].forEach(function (q, i) {
+          var yy = y + 32 + i * 50, d = q[2] - q[1], pcv = q[1] ? d / Math.abs(q[1]) * 100 : null, col = d >= 0 ? '#1f7a4d' : RED;
+          T(q[0], P + 14, yy - 10, 13, 700, INK); T('Antes ' + M(q[1]) + '  →  Ahora ' + M(q[2]), P + 14, yy + 10, 12.5, 400, GR);
+          TF((d >= 0 ? '+' : '−') + M(Math.abs(d)), P + IW - 14, yy - 8, 16, 800, col, 'right', 200, 11); if (pcv != null) T((d >= 0 ? '▲ ' : '▼ ') + Math.abs(pcv).toFixed(1).replace('.', ',') + '%', P + IW - 14, yy + 12, 13, 700, col, 'right');
+        });
+        y += 118 + 22; cut();
+      }
+      // ---- Otros ingresos y total ingresos
+      sec('Total de ingresos', 'Ventas más otros ingresos');
+      var ok = Object.keys(r.oi), oh = 10 + (ok.length + 2) * 30 + 56; box(P, y, IW, oh, '#fff');
+      var ry = y + 26; T('Ventas del día (Calle 80 y Mall Plaza)', P + 14, ry, 13.5, 700, INK); TF(M(r.ventaAmbos), P + IW - 14, ry, 14, 800, INK, 'right', 180, 10); ry += 30;
+      ok.forEach(function (k) { T(k, P + 14, ry, 13.5, 400, INK); TF(M(r.oi[k]), P + IW - 14, ry, 14, 600, INK, 'right', 180, 10); ry += 30; });
+      T('Reintegros de MEGAMAS', P + 14, ry, 13.5, 400, INK); TF(M(r.reint), P + IW - 14, ry, 14, 600, INK, 'right', 180, 10);
+      c.save(); rr(P, y + oh - 50, IW, 50, 12); c.clip(); c.fillStyle = DK; c.fillRect(P, y + oh - 50, IW, 50); c.restore();
+      T('TOTAL INGRESOS', P + 14, y + oh - 25, 14, 800, '#FFF8E7'); TF(M(r.ventaAmbos + r.oiT), P + IW - 14, y + oh - 25, 22, 800, '#F3D98B', 'right', 300, 12);
+      y += oh + 20; cut();
+      // ---- Notas
+      var notas = ['Venta con impuestos y propina = total de los cierres de caja. Venta sin impuestos y propina = esa venta menos el impoconsumo (ICO) y la propina.'];
+      if (r.sinIco) notas.push(r.est ? r.sinIco + ' día(s) sin ICO registrado: se estimó el 8% incluido en el precio.' : r.sinIco + ' día(s) del período no tienen ICO registrado en el Excel; su venta neta puede verse mayor a la real.');
+      if (!r.hayProp) notas.push('El Excel no trae la propina de cada venta; la venta neta solo descuenta el ICO.');
+      notas.push('Datos del Excel “Tesorería Integrada”. Informe generado por La Matriarca · Tesorería.');
+      c.font = '400 11.5px ' + FF; var nl = []; notas.forEach(function (n) { var ws = ('• ' + n).split(' '), l = ''; ws.forEach(function (p) { var q = l ? l + ' ' + p : p; if (c.measureText(q).width > IW && l) { nl.push(l); l = '  ' + p; } else l = q; }); if (l) nl.push(l); });
+      nl.forEach(function (l, i) { T(l, P, y + 8 + i * 17, 11.5, 400, GR); });
+      y += nl.length * 17 + 24; brk.push(y);
+      return y;
+    }
+    var tmp = document.createElement('canvas'); tmp.width = W0; tmp.height = 4000; var b0 = [], H = Math.ceil(draw(tmp.getContext('2d'), 4000, b0));
+    var cv = document.createElement('canvas'); cv.width = W0 * SC; cv.height = H * SC; var c2 = cv.getContext('2d'); c2.scale(SC, SC); var brk = []; draw(c2, H, brk);
+    return { cv: cv, W: W0, H: H, SC: SC, brk: brk };
+  }
+  function vInfPdf(R) {
+    var pageH = Math.round(R.W * 842 / 595), pages = [], start = 0, jobs = [];
+    while (start < R.H - 1) {
+      var end = R.H;
+      if (R.H - start > pageH) { var lim = start + pageH; end = lim; R.brk.forEach(function (b) { if (b <= lim && b > start + pageH * 0.45) end = b; }); }
+      jobs.push([start, end]); start = end;
+    }
+    return new Promise(function (resolve) {
+      var out = [], i = 0;
+      (function next() {
+        if (i >= jobs.length) return resolve(vInfPdfBytes(out));
+        var j = jobs[i++], pc = document.createElement('canvas'); pc.width = R.W * R.SC; pc.height = Math.round((j[1] - j[0]) * R.SC);
+        var cc = pc.getContext('2d'); cc.fillStyle = '#F2F3EF'; cc.fillRect(0, 0, pc.width, pc.height); cc.drawImage(R.cv, 0, j[0] * R.SC, R.cv.width, pc.height, 0, 0, pc.width, pc.height);
+        pc.toBlob(function (b) { var fr = new FileReader(); fr.onload = function () { out.push({ u8: new Uint8Array(fr.result), w: pc.width, h: pc.height }); next(); }; fr.readAsArrayBuffer(b); }, 'image/jpeg', 0.92);
+      })();
+    });
+  }
+  function vInfPdfBytes(pgs) {
+    var parts = [], off = 0, xr = [];
+    function s2u(s) { var u = new Uint8Array(s.length); for (var k = 0; k < s.length; k++) u[k] = s.charCodeAt(k) & 255; return u; }
+    function put(x) { var u = typeof x === 'string' ? s2u(x) : x; parts.push(u); off += u.length; }
+    function obj(n, head, stream) { xr[n] = off; put(n + ' 0 obj\n' + head + '\n'); if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); }
+    var N = 2 + pgs.length * 3, kids = pgs.map(function (_, k) { return (3 + k * 3) + ' 0 R'; }).join(' ');
+    put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, '<< /Type /Pages /Kids [' + kids + '] /Count ' + pgs.length + ' >>');
+    pgs.forEach(function (p, k) {
+      var pid = 3 + k * 3, cid = pid + 1, iid = pid + 2, PW = 595, PH = Math.round(p.h * PW / p.w * 100) / 100, cs = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
+      obj(pid, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + iid + ' 0 R >> >> /Contents ' + cid + ' 0 R >>');
+      obj(cid, '<< /Length ' + cs.length + ' >>', s2u(cs));
+      obj(iid, '<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.u8.length + ' >>', p.u8);
+    });
+    var xo = off; put('xref\n0 ' + (N + 1) + '\n0000000000 65535 f \n');
+    for (var n = 1; n <= N; n++) put(('0000000000' + xr[n]).slice(-10) + ' 00000 n \n');
+    put('trailer\n<< /Size ' + (N + 1) + ' /Root 1 0 R >>\nstartxref\n' + xo + '\n%%EOF');
+    var tot = 0; parts.forEach(function (u) { tot += u.length; }); var all = new Uint8Array(tot), o = 0; parts.forEach(function (u) { all.set(u, o); o += u.length; });
+    return all;
+  }
+  function vInfAbrir() {
+    var rg = S._vRep; if (!rg) return;
+    var r = vInfData(rg.desde, rg.D), R = vInfCanvas(r, 2), tag = iso(rg.desde) + (rg.desde === rg.D ? '' : '_a_' + iso(rg.D));
+    var old = document.getElementById('vinf'); if (old) old.parentNode.removeChild(old);
+    var ov = document.createElement('div'); ov.id = 'vinf'; ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,20,15,.92);overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 10px 40px';
+    ov.innerHTML = '\x3cdiv style="max-width:860px;margin:0 auto">\x3cdiv style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;position:sticky;top:0;padding:6px 0;background:rgba(10,20,15,.92)">' +
+      '\x3cbutton type="button" class="btn pri" data-vi="jpg">Descargar imagen (JPG)\x3c/button>\x3cbutton type="button" class="btn pri" data-vi="pdf">Descargar PDF\x3c/button>\x3cbutton type="button" class="btn" data-vi="sh">Compartir\x3c/button>\x3cbutton type="button" class="btn" data-vi="x">Cerrar\x3c/button>\x3c/div>' +
+      '\x3cimg alt="Informe financiero de ventas" style="width:100%;height:auto;border-radius:10px;display:block;background:#F2F3EF" id="vinf-img">\x3c/div>';
+    document.body.appendChild(ov);
+    var jpgBlob = null, url = null;
+    R.cv.toBlob(function (b) { jpgBlob = b; url = URL.createObjectURL(b); document.getElementById('vinf-img').src = url; }, 'image/jpeg', 0.95);
+    function entregar(blob, nombre, tipo, compartir) {
+      if (compartir) { try { var f = new File([blob], nombre, { type: tipo }); if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: 'Informe financiero de ventas' }).catch(function (e) { if (e && e.name !== 'AbortError') pdfBaja(blob, nombre); }); return; } } catch (e) {} }
+      pdfBaja(blob, nombre);
+    }
+    ov.querySelectorAll('[data-vi]').forEach(function (bt) {
+      bt.onclick = function () {
+        var k = bt.dataset.vi;
+        if (k === 'x') { if (url) URL.revokeObjectURL(url); ov.parentNode.removeChild(ov); return; }
+        if (k === 'jpg' && jpgBlob) return entregar(jpgBlob, 'Informe-ventas-' + tag + '.jpg', 'image/jpeg', false);
+        if (k === 'sh' && jpgBlob) return entregar(jpgBlob, 'Informe-ventas-' + tag + '.jpg', 'image/jpeg', true);
+        if (k === 'pdf') { bt.disabled = true; var tx = bt.textContent; bt.textContent = 'Preparando PDF…'; vInfPdf(R).then(function (u8) { bt.disabled = false; bt.textContent = tx; entregar(new Blob([u8], { type: 'application/pdf' }), 'Informe-ventas-' + tag + '.pdf', 'application/pdf', false); }); }
+      };
+    });
   }
   function agruparSemana(dias) {
     var g = {};
@@ -2944,6 +3187,7 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
     var rtm = document.getElementById('rt-mes'); if (rtm) rtm.onchange = function () { S.rtMes = rtm.value; var o = document.getElementById('rt-out'); if (o) o.innerHTML = rtTabla(); };
     var rtt = document.getElementById('rt-tot'); if (rtt) rtt.oninput = function () { var d = rtt.value.replace(/\D/g, '').slice(0, 13); S.rtTotal = d; rtt.value = d ? rtN(d) : ''; var o = document.getElementById('rt-out'); if (o) o.innerHTML = rtTabla(); };
     root.querySelectorAll('[data-rimg]').forEach(function (b) { b.onclick = function () { rtImagen(b.dataset.rimg); }; });
+    root.querySelectorAll('[data-vinf]').forEach(function (b) { b.onclick = vInfAbrir; });
     root.querySelectorAll('[data-dimg]').forEach(function (b) { b.onclick = function () { dispImagen(b.dataset.dimg); }; });
     var rud = document.getElementById('r-undo'); if (rud) rud.onclick = function () { S.rOut = {}; render(); };
     var rpc = document.getElementById('r-proc'); if (rpc) rpc.onclick = repProcesar;

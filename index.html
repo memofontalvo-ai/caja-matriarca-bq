@@ -1,8 +1,10 @@
 <!doctype html>
 <!--
-  Flujo de Caja La Matriarca — versión 10.6
+  Flujo de Caja La Matriarca — versión 10.7
 
   HISTORIAL DE VERSIONES
+  v10.7 (2 dic 2026) — Informe financiero de ventas: muestra la venta bruta, los descuentos y las cortesías (por sede y total), y cómo se llega a la venta
+    con impuestos y propina. Nuevo indicador «Descuentos y cortesías» arriba del informe.
   v10.6 (1 dic 2026) — Ventas e ingresos: nuevo botón «Generar informe financiero». Crea un informe completo del período que se está viendo
     (venta con y sin impuestos y propina, por sede y total, gráfica por día, medios de pago, resumen por semana, comparativo con el período anterior y total de ingresos)
     que se puede ver, descargar como imagen (JPG), como PDF o compartir.
@@ -490,7 +492,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "119376552576",
   appId: "1:119376552576:web:faf4f49428dc3a2b5cfc65"
 };
-window.MX_VERSION = "10.6";
+window.MX_VERSION = "10.7";
 /* v9.9 Autoactualización: al abrir, mira si hay una versión más nueva publicada y, si la hay, recarga sola (útil para el acceso directo del celular) */
 (function () {
   try {
@@ -1628,6 +1630,16 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
     W.ing.forEach(function (i) { if (i.f < desde || i.f > D || /^venta/i.test(i.tipo) || MX.isICO(i.tipo)) return; oi[/recaudo/i.test(i.tipo) ? 'Recaudo de cartera' : /abono/i.test(i.tipo) ? 'Abonos de clientes' : 'Otros ingresos'] += i.v; });
     var rv = W.mega.reduce(function (s, m) { return s + (m.f >= desde && m.f <= D && /reintegro/i.test(m.tipo) && m.banco && !/pago de proveedor|compra insumos/i.test(m.banco) ? m.v : 0); }, 0);
     r.oi = oi; r.reint = rv; r.oiT = oi['Recaudo de cartera'] + oi['Abonos de clientes'] + oi['Otros ingresos'] + rv;
+    // De la venta bruta a la venta con impuestos (descuentos y cortesías) — directo de los cierres
+    if (W.vent && W.vent.length) {
+      var z = function () { return { bruta: 0, desc: 0, cort: 0, neto: 0, ico: 0, iva: 0, prop: 0, con: 0 }; }, wc = z(), wm = z(), wt = z();
+      W.vent.forEach(function (v) {
+        if (v.f < desde || v.f > D) return; var q = v.punto === 'MALL PLAZA' ? wm : wc, b = v.ali + v.beb + v.otr, ne = b - v.desc - v.cort, iv = v.venta - (ne + v.prop + v.ico);
+        q.bruta += b; q.desc += v.desc; q.cort += v.cort; q.neto += ne; q.ico += v.ico; q.prop += v.prop; q.iva += Math.abs(iv) > 0.5 ? iv : 0; q.con += v.venta;
+      });
+      ['bruta', 'desc', 'cort', 'neto', 'ico', 'iva', 'prop', 'con'].forEach(function (k) { wt[k] = wc[k] + wm[k]; });
+      r.wf = { c80: wc, mp: wm, t: wt };
+    }
     r.ventaAmbos = V.dias.reduce(function (s, d) { return s + d.total; }, 0);
     return r;
   }
@@ -1668,7 +1680,7 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
       y += hh + 18;
       // ---- Indicadores
       var best = null, low = null; r.dias.forEach(function (x) { if (!best || x.con > best.con) best = x; if (!low || x.con < low.con) low = x; });
-      var kp = [['Promedio por día', r.dias.length ? t.con / r.dias.length : 0, 'venta con impuestos'], ['Mejor día', best ? best.con : 0, best ? F(best.f, true) : ''], ['Día más bajo', low ? low.con : 0, low ? F(low.f, true) : ''], ['Neta por día', r.dias.length ? t.sin / r.dias.length : 0, 'venta sin impuestos']];
+      var kp = [['Promedio por día', r.dias.length ? t.con / r.dias.length : 0, 'venta con impuestos'], ['Mejor día', best ? best.con : 0, best ? F(best.f, true) : ''], ['Día más bajo', low ? low.con : 0, low ? F(low.f, true) : ''], r.wf ? ['Descuentos y cortesías', r.wf.t.desc + r.wf.t.cort, pc(r.wf.t.desc + r.wf.t.cort, r.wf.t.bruta) + ' de la venta bruta'] : ['Neta por día', r.dias.length ? t.sin / r.dias.length : 0, 'venta sin impuestos']];
       var kw = (IW - 36) / 4; kp.forEach(function (k, i) { var x = P + i * (kw + 12); box(x, y, kw, 74, '#fff'); T(k[0], x + 12, y + 18, 12, 600, GR); TF(M(k[1]), x + 12, y + 42, 18, 800, INK, 'left', kw - 20, 11); TF(k[2], x + 12, y + 62, 10.5, 400, GR, 'left', kw - 20, 9); });
       y += 74 + 22; cut();
       // ---- Por sede
@@ -1691,6 +1703,25 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
       var by = y + 36 + 2 * rh + 2; c.fillStyle = DK; c.save(); rr(P, by - 4, IW, 40, 10); c.clip(); c.fillRect(P, by - 4, IW, 44); c.restore();
       T('TOTAL', P + 14, by + 16, 13, 800, '#FFF8E7'); TF(M(t.con), xr[0], by + 16, 14, 700, '#fff', 'right', 110, 10); TF('−' + M(t.ico), xr[1], by + 16, 14, 600, '#f7b9b4', 'right', 100, 10); TF('−' + M(t.prop), xr[2], by + 16, 14, 600, '#f7b9b4', 'right', 100, 10); TF(M(t.sin), xr[3], by + 16, 15, 800, '#F3D98B', 'right', 120, 10); T(pc(t.sin, t.con), cols[5], by + 16, 13, 700, '#cfe0d6', 'right');
       y += 36 + 2 * rh + 44 + 22; cut();
+      // ---- De la venta bruta a la venta con impuestos
+      if (r.wf) {
+        sec('De la venta bruta a la venta neta', 'Se descuentan descuentos y cortesías');
+        var wr = [['Venta bruta (alimentos, bebidas y otros)', 'bruta', 0], ['(–) Descuentos', 'desc', 1], ['(–) Cortesías', 'cort', 1], ['Venta después de descuentos y cortesías', 'neto', 2], ['(+) Impoconsumo (ICO)', 'ico', 3]];
+        if (Math.abs(r.wf.t.iva) > 0.5) wr.push(['(+) IVA', 'iva', 3]); wr.push(['(+) Propina', 'prop', 3]);
+        var wx = [P + 470, P + 600, P + IW - 14], wh2 = 36 + wr.length * 32 + 52 + 34; box(P, y, IW, wh2, '#fff');
+        T('', 0, 0, 1, 400, INK); [['Calle 80', C1], ['Mall Plaza', C2], ['Total', INK]].forEach(function (h, i) { T(h[0], wx[i], y + 20, 11.5, 700, h[1] === INK ? GR : h[1], 'right'); });
+        c.fillStyle = LN; c.fillRect(P, y + 34, IW, 1);
+        wr.forEach(function (q, i) {
+          var yy = y + 34 + i * 32 + 18, neg = q[2] === 1, bold = q[2] === 0 || q[2] === 2;
+          if (q[2] === 2) { c.fillStyle = '#eef3ee'; c.fillRect(P + 1, yy - 16, IW - 2, 32); }
+          TF(q[0], P + 14, yy, 13.5, bold ? 700 : 400, neg ? RED : INK, 'left', 330, 9.5);
+          [r.wf.c80, r.wf.mp, r.wf.t].forEach(function (o, j) { var v = o[q[1]]; TF((neg && v ? '−' : '') + M(v), wx[j], yy, 13.5, bold || j === 2 ? 700 : 400, neg ? RED : INK, 'right', 124, 9.5); });
+        });
+        var wby = y + 34 + wr.length * 32 + 4; c.save(); rr(P, wby, IW, 46, 10); c.clip(); c.fillStyle = DK; c.fillRect(P, wby, IW, 46); c.restore();
+        T('Venta con impuestos y propina', P + 14, wby + 23, 13, 800, '#FFF8E7'); [r.wf.c80, r.wf.mp, r.wf.t].forEach(function (o, j) { TF(M(o.con), wx[j], wby + 23, 13.5, 800, j === 2 ? '#F3D98B' : '#fff', 'right', 124, 9.5); });
+        T('Descuentos + cortesías: ' + M(r.wf.t.desc + r.wf.t.cort) + ' · ' + pc(r.wf.t.desc + r.wf.t.cort, r.wf.t.bruta) + ' de la venta bruta (Calle 80 ' + pc(r.wf.c80.desc + r.wf.c80.cort, r.wf.c80.bruta) + ' · Mall Plaza ' + pc(r.wf.mp.desc + r.wf.mp.cort, r.wf.mp.bruta) + ')', P + 14, wby + 46 + 18, 12, 600, GR);
+        y += wh2 + 22; cut();
+      }
       // ---- Gráfica diaria
       sec('Ventas por día', 'Calle 80 y Mall Plaza (venta con impuestos y propina)');
       var chH = 240, plx = 66, pr = 16, pt0 = 18, pb = 34, cH = chH - pt0 - pb;
@@ -1764,7 +1795,7 @@ input.dt{border:1px solid var(--line);border-radius:10px;padding:7px 10px;backgr
       T('TOTAL INGRESOS', P + 14, y + oh - 25, 14, 800, '#FFF8E7'); TF(M(r.ventaAmbos + r.oiT), P + IW - 14, y + oh - 25, 22, 800, '#F3D98B', 'right', 300, 12);
       y += oh + 20; cut();
       // ---- Notas
-      var notas = ['Venta con impuestos y propina = total de los cierres de caja. Venta sin impuestos y propina = esa venta menos el impoconsumo (ICO) y la propina.'];
+      var notas = ['Venta con impuestos y propina = total de los cierres de caja, ya descontados los descuentos y las cortesías. Venta sin impuestos y propina = esa venta menos el impoconsumo (ICO) y la propina.'];
       if (r.sinIco) notas.push(r.est ? r.sinIco + ' día(s) sin ICO registrado: se estimó el 8% incluido en el precio.' : r.sinIco + ' día(s) del período no tienen ICO registrado en el Excel; su venta neta puede verse mayor a la real.');
       if (!r.hayProp) notas.push('El Excel no trae la propina de cada venta; la venta neta solo descuenta el ICO.');
       notas.push('Datos del Excel “Tesorería Integrada”. Informe generado por La Matriarca · Tesorería.');

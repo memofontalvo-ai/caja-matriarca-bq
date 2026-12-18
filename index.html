@@ -1,8 +1,10 @@
 <!doctype html>
 <!--
-  Flujo de Caja La Matriarca — versión 10.8
+  Flujo de Caja La Matriarca — versión 10.9
 
   HISTORIAL DE VERSIONES
+  v10.9 (18 dic 2026) — Round 31: la tabla de saldos de la hoja Bancos bajó hasta la fila 620 (la tabla de transferencias se amplió). La app la busca por título en toda la hoja
+    y, si no lo encuentra, por su encabezado («Fecha» + columnas «(auto)»).
   v10.8 (16 dic 2026) — Corrige que no salieran los bancos: el contador insertó filas en la hoja Bancos (la tabla de transferencias creció) y la tabla de saldos
     bajó de la fila 107 a la 113. Ahora la app ubica la tabla por su título («SALDO REAL EN BANCOS…») y ya no depende de la fila. También lee todas las transferencias.
   v10.7 (2 dic 2026) — Informe financiero de ventas: muestra la venta bruta, los descuentos y las cortesías (por sede y total), y cómo se llega a la venta
@@ -494,7 +496,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "119376552576",
   appId: "1:119376552576:web:faf4f49428dc3a2b5cfc65"
 };
-window.MX_VERSION = "10.8";
+window.MX_VERSION = "10.9";
 /* v9.9 Autoactualización: al abrir, mira si hay una versión más nueva publicada y, si la hay, recarga sola (útil para el acceso directo del celular) */
 (function () {
   try {
@@ -3986,8 +3988,9 @@ var MX = (function () {
     W.accounts = accounts;
     W.inicio = dte(get('BANCOS', 'B2'));
     // Se ubica la tabla de saldos por su título: el contador puede insertar filas (p. ej. al crecer las transferencias) y la tabla baja de posición
-    var tit = 0; for (var q = 30; q <= 400; q++) { if (/^saldo real en bancos/i.test(str(get('BANCOS', 'A' + q)).normalize('NFD').replace(/[̀-ͯ]/g, ''))) { tit = q; break; } }
+    var tit = 0, qMax = Math.max(400, Math.min(maxRow('BANCOS') || 400, 5000)); for (var q = 30; q <= qMax; q++) { if (/^saldo real en bancos/i.test(str(get('BANCOS', 'A' + q)).normalize('NFD').replace(/[̀-ͯ]/g, ''))) { tit = q; break; } }
     var hdrRow = 107, trEnd = 101;
+    if (!tit) { for (var q3 = 40; q3 <= qMax; q3++) { if (/^fecha/i.test(str(get('BANCOS', 'A' + q3))) && /\(auto\)/i.test(str(get('BANCOS', 'B' + q3)))) { tit = q3 - 1; break; } } }
     if (tit) { trEnd = tit - 1; hdrRow = tit + 1; for (var q2 = tit + 1; q2 <= tit + 6; q2++) { if (/^fecha/i.test(str(get('BANCOS', 'A' + q2)))) { hdrRow = q2; break; } } }
     W.transfers = [];
     rows('BANCOS', 34, trEnd, function (g) { var f = dte(g('A')); var v = num(g('D')); if (f && v) W.transfers.push({ f: f, de: str(g('B')), a: str(g('C')), v: v, obs: str(g('E')) }); });

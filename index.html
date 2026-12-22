@@ -1,8 +1,10 @@
 <!doctype html>
 <!--
-  Flujo de Caja La Matriarca — versión 10.9
+  Flujo de Caja La Matriarca — versión 11.0
 
   HISTORIAL DE VERSIONES
+  v11.0 (22 dic 2026) — Retiro de socios: lo que falta por pagar a cada socio (hoja «Pago Retiro Socios», columna «pendiente») ya aparece en Pagos autorizados, Programación de pagos,
+    Cuentas por pagar y el Disponible real, como pagos de la categoría «Retiro de socios».
   v10.9 (18 dic 2026) — Round 31: la tabla de saldos de la hoja Bancos bajó hasta la fila 620 (la tabla de transferencias se amplió). La app la busca por título en toda la hoja
     y, si no lo encuentra, por su encabezado («Fecha» + columnas «(auto)»).
   v10.8 (16 dic 2026) — Corrige que no salieran los bancos: el contador insertó filas en la hoja Bancos (la tabla de transferencias creció) y la tabla de saldos
@@ -496,7 +498,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "119376552576",
   appId: "1:119376552576:web:faf4f49428dc3a2b5cfc65"
 };
-window.MX_VERSION = "10.9";
+window.MX_VERSION = "11.0";
 /* v9.9 Autoactualización: al abrir, mira si hay una versión más nueva publicada y, si la hay, recarga sola (útil para el acceso directo del celular) */
 (function () {
   try {
@@ -4021,7 +4023,12 @@ var MX = (function () {
     // PAGO RETIRO SOCIOS (Round 30): col. B fecha del retiro, C socio, U = 1 si cuenta, V = pendiente. Solo se usa para el total de «Retiros de socios por pagar».
     W.retPRS = []; W.hojaRet2 = maxRow('PAGO_RETIRO_SOCIOS') > 0;
     (function () { var hp = maxRow('PAGO_RETIRO_SOCIOS') > 0 ? 'PAGO_RETIRO_SOCIOS' : null;
-      if (hp) rows(hp, 7, 411, function (g) { var f = dte(g('B')), v = num(g('V')); if (f && v > 0.5) W.retPRS.push({ f: f, socio: str(g('C')), v: v }); }); })();
+      if (hp) rows(hp, 7, 411, function (g) {
+        var f = dte(g('B')), v = num(g('V')), soc = str(g('C')); if (!f || !soc || v <= 0.5) return;
+        var nr = str(g('A')), nom = num(g('G'));
+        // Cada socio con saldo pendiente es un pago por programar/autorizar (categoría «Retiro de socios»). Se paga desde el Excel, no con el módulo de aplicar pagos.
+        pushPay({ cat: 'ret', row: null, sinAplic: true, fProg: f, fPago: null, sub: 'Retiro de socios', tercero: soc, concepto: 'Retiro nº ' + (nr || '?'), factura: '', banco: '', valor: v, pagado: 0, obs: (nom > 0.5 ? 'Nóminas a cruzar $' + Math.round(nom).toLocaleString('es-CO') + ' · ' : '') + 'Retiro asignado $' + Math.round(num(g('D'))).toLocaleString('es-CO'), punto: '', saldo: v, pct: null, periodo: 'Retiro nº ' + (nr || '?') });
+      }); })();
     // OBLIGACIONES_FINANCIERAS: una fila por cuota; se programa el 1er día hábil del mes (col. Q) y sigue pendiente hasta que tenga fecha de pago (col. J)
     W.hojaObl = maxRow('OBLIGACIONES_FINANCIERAS') > 0 && /obligaciones/i.test(str(get('OBLIGACIONES_FINANCIERAS', 'A1')));
     W.oblResumen = [];
@@ -4356,7 +4363,7 @@ var MX = (function () {
       var x = m[k];
       if (!x) { x = m[k] = { cat: p.cat, tercero: p.tercero, factura: p.factura, concepto: p.concepto, sub: p.sub, punto: p.punto, fDoc: p.fDoc, fProg: p.fProg, venc: p.venc || null, valor: 0, pagado: 0, saldo: 0, pagos: [] }; out.push(x); }
       x.valor += p.valor; x.saldo += p.saldo;
-      if (p.valor && !p.fPago) (x.filas = x.filas || []).push({ row: p.row, valor: p.valor, saldo: p.saldo });
+      if (p.valor && !p.fPago && !p.sinAplic) (x.filas = x.filas || []).push({ row: p.row, valor: p.valor, saldo: p.saldo });
       if (!x.fProg && p.fProg) x.fProg = p.fProg;
       if (!x.venc && p.venc) x.venc = p.venc;
       if (!x.sub && p.sub) x.sub = p.sub;
